@@ -1,30 +1,40 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:soma_smart_resource_mananger/main.dart';
+import 'package:soma_smart_resource_mananger/app/app.dart';
+import 'package:soma_smart_resource_mananger/application/providers.dart';
+import 'package:soma_smart_resource_mananger/domain/models/resource.dart';
+import 'package:soma_smart_resource_mananger/domain/models/resource_draft.dart';
+import 'package:soma_smart_resource_mananger/domain/models/sync_status.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('App shell renders dashboard on desktop layout', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          draftsProvider.overrideWith((ref) async => <ResourceDraft>[]),
+          sampleResourcesProvider.overrideWith((ref) async => <Resource>[]),
+          syncStatusProvider.overrideWithValue(
+            const SyncStatus(
+              connectionState: SyncConnectionState.notConfigured,
+              message: 'Not configured',
+            ),
+          ),
+        ],
+        child: const SomaSmartResourceManagerApp(),
+      ),
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Dashboard'), findsWidgets);
+    expect(find.text('SOMA SMART'), findsOneWidget);
+    expect(find.text('Resource Manager'), findsOneWidget);
   });
 }

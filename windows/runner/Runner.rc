@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "soma_smart_resource_mananger" "\0"
+            VALUE "CompanyName", "SOMA SMART" "\0"
+            VALUE "FileDescription", "SOMA SMART Resource Manager" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "soma_smart_resource_mananger" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 SOMA SMART. All rights reserved." "\0"
             VALUE "OriginalFilename", "soma_smart_resource_mananger.exe" "\0"
-            VALUE "ProductName", "soma_smart_resource_mananger" "\0"
+            VALUE "ProductName", "SOMA SMART Resource Manager" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
