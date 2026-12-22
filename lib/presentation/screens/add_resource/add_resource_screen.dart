@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +6,6 @@ import 'package:uuid/uuid.dart';
 
 import '../../../app/router.dart';
 import '../../../application/providers.dart';
-import '../../../data/local/local_file_storage_service.dart';
 import '../../../domain/models/resource.dart';
 import '../../../domain/models/resource_draft.dart';
 import '../../widgets/section_header.dart';
@@ -524,5 +521,6 @@ class _FilePickerRow extends StatelessWidget {
     );
   }
 }
+
 
 

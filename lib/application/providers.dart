@@ -6,13 +6,14 @@ import '../data/local/app_database.dart';
 import '../data/local/local_draft_repository.dart';
 import '../data/local/local_file_storage_service.dart';
 import '../data/local/sample_resource_repository.dart';
-import '../data/services/noop_auth_service.dart';
+import '../data/services/supabase_auth_service.dart';
 import '../domain/models/resource.dart';
 import '../domain/models/resource_draft.dart';
 import '../domain/models/sync_status.dart';
 import '../domain/repositories/auth_repository.dart';
 import '../domain/repositories/draft_repository.dart';
 import '../domain/repositories/resource_repository.dart';
+import 'auth_controller.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   return AppDatabase.instance;
@@ -34,8 +35,12 @@ final resourceRepositoryProvider = Provider<ResourceRepository>((ref) {
 });
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return const NoopAuthService();
+  return SupabaseAuthService();
 });
+
+final authControllerProvider = NotifierProvider<AuthController, AuthState>(
+  AuthController.new,
+);
 
 final draftsProvider = FutureProvider<List<ResourceDraft>>((ref) async {
   final repo = ref.watch(draftRepositoryProvider);
