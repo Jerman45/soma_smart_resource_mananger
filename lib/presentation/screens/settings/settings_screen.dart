@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../application/auth_controller.dart';
@@ -152,6 +152,10 @@ class SettingsScreen extends ConsumerWidget {
         return 'Signed in but not authorized as administrator';
       case AuthFlowStatus.verificationUnavailable:
         return 'Session found but administrator verification unavailable (offline/server issue)';
+      case AuthFlowStatus.passwordRecovery:
+        return 'Password recovery in progress';
+      case AuthFlowStatus.passwordResetting:
+        return 'Updating password...';
     }
   }
 }
@@ -176,4 +180,5 @@ class _InfoRow extends StatelessWidget {
     );
   }
 }
+
 

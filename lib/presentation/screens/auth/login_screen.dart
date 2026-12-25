@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../application/auth_controller.dart';
@@ -18,6 +18,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscure = true;
   String? _localError;
+  String? _localInfo;
 
   @override
   void dispose() {
@@ -28,7 +29,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    setState(() => _localError = null);
+    setState(() {
+      _localError = null;
+      _localInfo = null;
+    });
     if (!_formKey.currentState!.validate()) return;
     final err = await ref.read(authControllerProvider.notifier).signIn(
           _emailController.text,
@@ -38,6 +42,68 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (err != null) {
       setState(() => _localError = err);
     }
+  }
+
+  Future<void> _forgotPassword() async {
+    final controller = TextEditingController(text: _emailController.text.trim());
+    final email = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        final formKey = GlobalKey<FormState>();
+        return AlertDialog(
+          title: const Text('Reset password'),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Enter your administrator email address. If an account exists, we will send a password reset link.'),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: controller,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.username, AutofillHints.email],
+                  decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
+                  validator: (v) {
+                    final value = (v ?? '').trim();
+                    if (value.isEmpty) return 'Email is required.';
+                    if (!value.contains('@') || !value.contains('.')) return 'Enter a valid email address.';
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                Navigator.of(context).pop(controller.text.trim());
+              },
+              child: const Text('Send reset link'),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    if (!mounted || email == null || email.isEmpty) return;
+
+    setState(() {
+      _localError = null;
+      _localInfo = null;
+    });
+    final err = await ref.read(authControllerProvider.notifier).requestPasswordReset(email);
+    if (!mounted) return;
+    setState(() {
+      if (err != null) {
+        _localError = err;
+      } else {
+        _localInfo = 'If an account exists for this email, a password reset link has been sent. Open the link on this device to continue.';
+      }
+    });
   }
 
   @override
@@ -51,6 +117,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isDenied = auth.status == AuthFlowStatus.authorizationDenied;
     final isVerificationUnavailable = auth.status == AuthFlowStatus.verificationUnavailable;
     final message = _localError ?? auth.message;
+    final info = _localInfo;
 
     return Scaffold(
       body: SafeArea(
@@ -145,7 +212,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ] else ...[
                         if (message != null) ...[
                           _MessageBanner(message: message, isError: true),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
+                        ],
+                        if (info != null) ...[
+                          _MessageBanner(message: info, isError: false),
+                          const SizedBox(height: 12),
                         ],
                         Form(
                           key: _formKey,
@@ -193,7 +264,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: isBusy ? null : _forgotPassword,
+                            child: const Text('Forgot password?'),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         FilledButton(
                           onPressed: isBusy ? null : _submit,
                           child: Padding(

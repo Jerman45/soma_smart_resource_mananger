@@ -46,7 +46,9 @@ dependencies:
   supabase_flutter: ^2.18.5
   flutter_secure_storage: ^11.2.0
   http: ^1.7.0
+  app_links: ^6.4.1
 
+  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -100,3 +102,4 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+

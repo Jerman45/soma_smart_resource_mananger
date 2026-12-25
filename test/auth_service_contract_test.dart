@@ -11,4 +11,10 @@ void main() {
     // Public publishable/anon key is expected; service-role key must never appear.
     expect(SupabaseConfig.anonKey.toLowerCase().contains('service_role'), isFalse);
   });
+
+  test('password recovery callback config is explicit and non-secret', () {
+    expect(SupabaseConfig.authCallbackUrl, isNotEmpty);
+    expect(SupabaseConfig.authCallbackUrl, contains('://login-callback'));
+    expect(SupabaseConfig.authCallbackUrl.contains('service_role'), isFalse);
+  });
 }

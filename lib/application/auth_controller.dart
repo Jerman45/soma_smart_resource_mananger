@@ -13,6 +13,8 @@ enum AuthFlowStatus {
   authenticated,
   authorizationDenied,
   verificationUnavailable,
+  passwordRecovery,
+  passwordResetting,
 }
 
 class AuthState {
@@ -37,6 +39,7 @@ class AuthState {
   final bool canRetryVerification;
 
   bool get isAuthenticatedAdmin => status == AuthFlowStatus.authenticated;
+  bool get isPasswordRecovery => status == AuthFlowStatus.passwordRecovery || status == AuthFlowStatus.passwordResetting;
 
   AuthState copyWith({
     AuthFlowStatus? status,
@@ -59,224 +62,269 @@ class AuthState {
 }
 
 class AuthController extends Notifier<AuthState> {
-  StreamSubscription<void>? _sub;
-  int _opGeneration = 0;
-  bool _verificationInFlight = false;
-
-  AuthRepository get _repo => ref.read(authRepositoryProvider);
+  late final AuthRepository _repo;
+  StreamSubscription<AuthEvent>? _sub;
+  int _op = 0;
+  bool _signInInFlight = false;
+  bool _recoveryMode = false;
 
   @override
   AuthState build() {
-    ref.onDispose(() => _sub?.cancel());
-    Future.microtask(_bootstrap);
+    _repo = ref.watch(authRepositoryProvider);
+    ref.onDispose(() {
+      _sub?.cancel();
+    });
+    unawaited(_bootstrap());
     return const AuthState.restoring();
   }
 
-  bool _isCurrent(int generation) => generation == _opGeneration;
-
-  void _invalidatePending() {
-    _opGeneration++;
-  }
-
   Future<void> _bootstrap() async {
-    final generation = _opGeneration;
-    try {
-      await _repo.initialize();
-      if (!_isCurrent(generation)) return;
-      _sub ??= _repo.authStateChanges().listen((_) {
-        final current = state;
-        if (current.status == AuthFlowStatus.authenticated ||
-            current.status == AuthFlowStatus.authorizationDenied ||
-            current.status == AuthFlowStatus.verificationUnavailable) {
-          unawaited(_refreshFromCurrentSession());
-        }
-      });
-      if (!_isCurrent(generation)) return;
-      if (state.status == AuthFlowStatus.restoring) {
-        await _refreshFromCurrentSession(generation: generation);
+    await _repo.initialize();
+    _sub?.cancel();
+    _sub = _repo.authEvents().listen((event) {
+      if (event.type == AuthEventType.passwordRecovery) {
+        unawaited(_enterRecoveryMode());
+        return;
       }
-    } catch (e) {
-      if (!_isCurrent(generation)) return;
-      if (state.status == AuthFlowStatus.restoring) {
-        state = AuthState.unauthenticated(message: 'Unable to initialize authentication: $e');
-      }
-    }
+      if (_recoveryMode || _signInInFlight) return; // sign-in flow handles its own verification
+      unawaited(_handleAuthChange());
+    });
+    await _handleAuthChange(initial: true);
   }
 
-  Future<void> _refreshFromCurrentSession({int? generation}) async {
-    final gen = generation ?? ++_opGeneration;
+  Future<void> _handleAuthChange({bool initial = false}) async {
+    if (_recoveryMode || _signInInFlight) return;
     final session = await _repo.getCurrentSession();
-    if (!_isCurrent(gen)) return;
+    if (_recoveryMode || _signInInFlight) return;
     if (session == null) {
+      if (state.status == AuthFlowStatus.unauthenticated) return;
+      _op++;
       state = const AuthState.unauthenticated();
       return;
     }
-    await _verifyCurrentSession(
-      accessToken: session.accessToken,
-      email: session.email,
-      userId: session.userId,
-      generation: gen,
-    );
-  }
 
-  Future<void> retryVerification() async {
-    if (state.status != AuthFlowStatus.verificationUnavailable) return;
-    await _refreshFromCurrentSession();
-  }
-
-  Future<void> _verifyCurrentSession({
-    String? accessToken,
-    String? email,
-    String? userId,
-    int? generation,
-    bool allowRefreshRetry = true,
-  }) async {
-    final gen = generation ?? ++_opGeneration;
-    if (_verificationInFlight && generation == null) {
-      // Explicit new call supersedes by generation; bootstrap/internal calls share generation.
+    if (initial || state.status == AuthFlowStatus.authenticated || state.status == AuthFlowStatus.restoring || state.status == AuthFlowStatus.verificationUnavailable) {
+      final op = ++_op;
+      await _verifySession(session, op: op);
     }
-    _verificationInFlight = true;
-    state = AuthState(status: AuthFlowStatus.verifying, email: email, userId: userId);
+  }
+
+  Future<void> _verifySession(AuthSession session, {required int op}) async {
+    if (_recoveryMode) return;
+    if (op != _op) return;
+    state = AuthState(status: AuthFlowStatus.verifying, userId: session.userId, email: session.email);
     try {
-      final result = await _repo.verifyAdministrator(accessToken: accessToken);
-      if (!_isCurrent(gen)) return;
+      final admin = await _repo.verifyAdministrator(accessToken: session.accessToken);
+      if (op != _op) return;
       state = AuthState(
         status: AuthFlowStatus.authenticated,
-        userId: result.userId,
-        email: result.email ?? email,
-        adminProfileId: result.adminProfileId,
+        userId: admin.userId,
+        email: admin.email ?? session.email,
+        adminProfileId: admin.adminProfileId,
       );
     } on AuthFailure catch (e) {
-      if (!_isCurrent(gen)) return;
-      if (e.code == 'forbidden') {
-        state = AuthState(
-          status: AuthFlowStatus.authorizationDenied,
-          email: email,
-          userId: userId,
-          message: e.message,
-        );
-        return;
-      }
-      if (e.code == 'unauthorized' && allowRefreshRetry) {
-        // Token may be expired; attempt SDK refresh once, then retry verification once.
-        try {
-          final refreshed = await _repo.refreshSession();
-          if (!_isCurrent(gen)) return;
-          if (refreshed != null) {
-            _verificationInFlight = false;
-            await _verifyCurrentSession(
-              accessToken: refreshed.accessToken,
-              email: refreshed.email ?? email,
-              userId: refreshed.userId,
-              generation: gen,
-              allowRefreshRetry: false,
-            );
-            return;
-          }
-        } on AuthFailure catch (refreshErr) {
-          if (!_isCurrent(gen)) return;
-          if (refreshErr.isTransient) {
-            state = AuthState(
-              status: AuthFlowStatus.verificationUnavailable,
-              email: email,
-              userId: userId,
-              message: 'Session exists but administrator verification is temporarily unavailable. Check your connection and retry.',
-              canRetryVerification: true,
-            );
-            return;
-          }
-          // Refresh failed definitively; fall through to clear session.
-        } catch (_) {
-          if (!_isCurrent(gen)) return;
+      if (op != _op) return;
+      await _handleVerificationFailure(e, session, op: op);
+    } catch (_) {
+      if (op != _op) return;
+      state = const AuthState.unauthenticated(message: 'Unable to verify administrator access. Please sign in again.');
+      await _repo.signOutLocal();
+    }
+  }
+
+  Future<void> _handleVerificationFailure(AuthFailure e, AuthSession session, {required int op}) async {
+    if (e.code == 'unauthorized') {
+      try {
+        final refreshed = await _repo.refreshSession();
+        if (op != _op) return;
+        if (refreshed != null) {
+          final admin = await _repo.verifyAdministrator(accessToken: refreshed.accessToken);
+          if (op != _op) return;
           state = AuthState(
-            status: AuthFlowStatus.verificationUnavailable,
-            email: email,
-            userId: userId,
-            message: 'Session exists but administrator verification is temporarily unavailable. Check your connection and retry.',
-            canRetryVerification: true,
+            status: AuthFlowStatus.authenticated,
+            userId: admin.userId,
+            email: admin.email ?? refreshed.email,
+            adminProfileId: admin.adminProfileId,
           );
           return;
         }
-      }
-      if (e.isTransient || e.code == 'network_error' || e.code == 'server_unavailable' || e.code == 'verification_failed') {
-        // Preserve local session; do not grant admin access.
-        state = AuthState(
-          status: AuthFlowStatus.verificationUnavailable,
-          email: email,
-          userId: userId,
-          message: e.message.isNotEmpty
-              ? e.message
-              : 'Administrator verification is temporarily unavailable. Check your connection and retry.',
-          canRetryVerification: true,
-        );
+      } on AuthFailure catch (e2) {
+        if (op != _op) return;
+        if (e2.code == 'forbidden') {
+          state = AuthState(status: AuthFlowStatus.authorizationDenied, userId: session.userId, email: session.email, message: e2.message);
+          return;
+        }
+        if (e2.isTransient || e2.code == 'network_error' || e2.code == 'server_unavailable' || e2.code == 'refresh_failed') {
+          _setVerificationUnavailable(session, e2.message);
+          return;
+        }
+      } catch (_) {
+        if (op != _op) return;
+        _setVerificationUnavailable(session, 'Cannot verify administrator access right now. Check your connection and try again.');
         return;
       }
-      // Unauthorized/expired/other definitive auth failure: clear local session.
       await _repo.signOutLocal();
-      if (!_isCurrent(gen)) return;
+      if (op != _op) return;
       state = AuthState.unauthenticated(message: e.message);
-    } catch (_) {
-      if (!_isCurrent(gen)) return;
-      // Unknown failure: preserve session but block access.
-      state = AuthState(
-        status: AuthFlowStatus.verificationUnavailable,
-        email: email,
-        userId: userId,
-        message: 'Administrator verification is temporarily unavailable. Check your connection and retry.',
-        canRetryVerification: true,
-      );
-    } finally {
-      if (_isCurrent(gen)) _verificationInFlight = false;
+      return;
     }
+
+    if (e.code == 'forbidden') {
+      state = AuthState(status: AuthFlowStatus.authorizationDenied, userId: session.userId, email: session.email, message: e.message);
+      return;
+    }
+
+    if (e.isTransient || e.code == 'network_error' || e.code == 'server_unavailable' || e.code == 'refresh_failed') {
+      _setVerificationUnavailable(session, e.message);
+      return;
+    }
+
+    state = AuthState.unauthenticated(message: e.message);
+  }
+
+  void _setVerificationUnavailable(AuthSession session, String message) {
+    state = AuthState(
+      status: AuthFlowStatus.verificationUnavailable,
+      userId: session.userId,
+      email: session.email,
+      message: message,
+      canRetryVerification: true,
+    );
   }
 
   Future<String?> signIn(String email, String password) async {
-    final gen = ++_opGeneration;
+    if (_signInInFlight) return null;
+    _signInInFlight = true;
+    _recoveryMode = false;
+    final op = ++_op;
     state = const AuthState(status: AuthFlowStatus.signingIn);
     try {
       final session = await _repo.signInWithPassword(email: email, password: password);
-      if (!_isCurrent(gen)) return null;
-      await _verifyCurrentSession(
-        accessToken: session.accessToken,
-        email: session.email,
-        userId: session.userId,
-        generation: gen,
-      );
-      if (!_isCurrent(gen)) return null;
+      if (op != _op) return null;
+      await _verifySession(session, op: op);
+      if (op != _op) return null;
       final s = state;
       if (s.status == AuthFlowStatus.authenticated) return null;
       return s.message ?? (s.status == AuthFlowStatus.verificationUnavailable
-          ? 'Signed in, but administrator verification is temporarily unavailable. Please retry.'
-          : 'Sign-in failed.');
+          ? 'Administrator access could not be verified right now.'
+          : 'Sign-in could not be completed.');
     } on AuthFailure catch (e) {
-      if (!_isCurrent(gen)) return null;
-      if (e.isTransient) {
-        state = AuthState.unauthenticated(message: e.message);
-      } else {
-        state = AuthState.unauthenticated(message: e.message);
-      }
+      if (op != _op) return null;
+      state = AuthState.unauthenticated(message: e.message);
       return e.message;
     } catch (_) {
-      if (!_isCurrent(gen)) return null;
-      state = const AuthState.unauthenticated(message: 'Sign-in failed. Please try again.');
-      return 'Sign-in failed. Please try again.';
+      if (op != _op) return null;
+      const msg = 'Unexpected sign-in error. Please try again.';
+      state = const AuthState.unauthenticated(message: msg);
+      return msg;
+    } finally {
+      _signInInFlight = false;
     }
   }
 
-  Future<void> signOut() async {
-    _invalidatePending();
-    final signOutGen = _opGeneration;
+  Future<void> retryVerification() async {
+    if (_recoveryMode) return;
     final session = await _repo.getCurrentSession();
-    final token = session?.accessToken;
-    // Show signed-out immediately; local clear happens regardless of remote outcome.
-    state = const AuthState.unauthenticated();
-    if (token != null && token.isNotEmpty) {
-      await _repo.signOutRemoteBestEffort(token);
+    if (session == null) {
+      state = const AuthState.unauthenticated(message: 'No local session found. Please sign in again.');
+      return;
     }
-    await _repo.signOutLocal();
-    if (_isCurrent(signOutGen)) {
-      state = const AuthState.unauthenticated();
+    await _verifySession(session, op: ++_op);
+  }
+
+  Future<String?> requestPasswordReset(String email) async {
+    try {
+      await _repo.requestPasswordResetEmail(email: email.trim());
+      return null;
+    } on AuthFailure catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not send password reset email. Please try again.';
     }
   }
+
+  Future<void> handleAuthCallbackUri(Uri uri) async {
+    try {
+      await _repo.handleAuthCallbackUri(uri);
+      // PASSWORD_RECOVERY event will be emitted by Supabase and handled by listener.
+    } on AuthFailure catch (e) {
+      state = AuthState.unauthenticated(message: e.message);
+    } catch (_) {
+      state = const AuthState.unauthenticated(message: 'This recovery link could not be processed. Request a new password reset email.');
+    }
+  }
+
+  Future<void> _enterRecoveryMode() async {
+    final session = await _repo.getCurrentSession();
+    if (session == null) {
+      _recoveryMode = false;
+      state = const AuthState.unauthenticated(message: 'Recovery session is missing or expired. Request a new password reset email.');
+      return;
+    }
+    _recoveryMode = true;
+    state = AuthState(
+      status: AuthFlowStatus.passwordRecovery,
+      userId: session.userId,
+      email: session.email,
+    );
+  }
+
+  Future<String?> completePasswordReset(String newPassword) async {
+    if (!_recoveryMode) {
+      return 'Recovery session is missing or expired. Request a new password reset email.';
+    }
+    final session = await _repo.getCurrentSession();
+    if (session == null) {
+      _recoveryMode = false;
+      state = const AuthState.unauthenticated(message: 'Recovery session is missing or expired. Request a new password reset email.');
+      return state.message;
+    }
+    final op = ++_op;
+    state = AuthState(status: AuthFlowStatus.passwordResetting, userId: session.userId, email: session.email);
+    try {
+      await _repo.updatePassword(newPassword: newPassword);
+      // Sign out local recovery session; user must sign in with new password and pass admin verification.
+      await _repo.signOutLocal();
+      if (op != _op) return null;
+      _recoveryMode = false;
+      state = const AuthState.unauthenticated(message: 'Password updated successfully. Sign in with your new password.');
+      return null;
+    } on AuthFailure catch (e) {
+      if (op != _op) return null;
+      final stillHasSession = await _repo.getCurrentSession() != null;
+      if (!stillHasSession || e.code == 'missing_recovery_session' || e.code == 'recovery_session_invalid') {
+        _recoveryMode = false;
+        state = AuthState.unauthenticated(message: e.message);
+      } else {
+        state = AuthState(status: AuthFlowStatus.passwordRecovery, userId: session.userId, email: session.email, message: e.message);
+      }
+      return e.message;
+    } catch (_) {
+      if (op != _op) return null;
+      state = AuthState(status: AuthFlowStatus.passwordRecovery, userId: session.userId, email: session.email, message: 'Could not update password. Please try again.');
+      return state.message;
+    }
+  }
+
+  Future<void> cancelPasswordRecovery() async {
+    _recoveryMode = false;
+    ++_op;
+    await _repo.signOutLocal();
+    state = const AuthState.unauthenticated();
+  }
+
+  Future<void> signOut() async {
+    ++_op;
+    _recoveryMode = false;
+    final token = (await _repo.getCurrentSession())?.accessToken;
+    await _repo.signOutRemoteBestEffort(token ?? '');
+    await _repo.signOutLocal();
+    ++_op;
+    state = const AuthState.unauthenticated();
+  }
 }
+
+
+
+
 

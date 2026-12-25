@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,6 +15,12 @@ class _FakeAuthRepo implements AuthRepository {
   @override
   Future<AuthSession> signInWithPassword({required String email, required String password}) async => throw UnimplementedError();
   @override
+  Future<void> requestPasswordResetEmail({required String email}) async {}
+  @override
+  Future<void> updatePassword({required String newPassword}) async {}
+  @override
+  Future<void> handleAuthCallbackUri(Uri uri) async {}
+  @override
   Future<AuthSession?> refreshSession() async => null;
   @override
   Future<void> signOutLocal() async {}
@@ -26,7 +32,7 @@ class _FakeAuthRepo implements AuthRepository {
   Future<AdminVerificationResult> verifyAdministrator({String? accessToken}) async =>
       const AdminVerificationResult(userId: 'u1', email: 'admin@example.com', adminProfileId: 'admin-profile');
   @override
-  Stream<void> authStateChanges() => const Stream.empty();
+  Stream<AuthEvent> authEvents() => const Stream.empty();
   @override
   String get statusLabel => 'fake';
 }
@@ -63,4 +69,5 @@ void main() {
     expect(find.text('Resource Manager'), findsWidgets);
   });
 }
+
 

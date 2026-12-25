@@ -7,11 +7,17 @@ enum AuthStatus {
 }
 
 class AuthFailure implements Exception {
-  const AuthFailure(this.message, {this.code, this.isTransient = false});
+  const AuthFailure(
+    this.message, {
+    this.code,
+    this.isTransient = false,
+    this.diagnosticCode,
+  });
 
   final String message;
   final String? code;
   final bool isTransient;
+  final String? diagnosticCode;
 
   @override
   String toString() => message;
@@ -41,17 +47,34 @@ class AdminVerificationResult {
   final String adminProfileId;
 }
 
+enum AuthEventType {
+  signedIn,
+  signedOut,
+  tokenRefreshed,
+  passwordRecovery,
+  userUpdated,
+  unknown,
+}
+
+class AuthEvent {
+  const AuthEvent(this.type);
+  final AuthEventType type;
+}
+
 abstract class AuthRepository {
   Future<void> initialize();
   Future<AuthSession> signInWithPassword({
     required String email,
     required String password,
   });
+  Future<void> requestPasswordResetEmail({required String email});
+  Future<void> updatePassword({required String newPassword});
+  Future<void> handleAuthCallbackUri(Uri uri);
   Future<AuthSession?> refreshSession();
   Future<void> signOutLocal();
   Future<void> signOutRemoteBestEffort(String accessToken);
   Future<AuthSession?> getCurrentSession();
   Future<AdminVerificationResult> verifyAdministrator({String? accessToken});
-  Stream<void> authStateChanges();
+  Stream<AuthEvent> authEvents();
   String get statusLabel;
 }

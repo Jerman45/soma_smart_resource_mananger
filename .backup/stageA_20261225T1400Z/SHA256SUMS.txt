@@ -1,0 +1,13 @@
+
+Algorithm : SHA256
+Hash      : 792BF0D7A6FCCC6B8042CE47D4C2165B34F5317A87D154B30D0F2880C7A3F521
+Path      : D:\jprojects\soma_smart_resource_mananger\lib\data\services\supabase_auth_service.dart
+
+Algorithm : SHA256
+Hash      : 3343B2C4CE7411E2C27F9133D943BE51EA923202DF07DF67BE69ADB8CD551D1C
+Path      : D:\jprojects\soma_smart_resource_mananger\lib\domain\repositories\auth_repository.dart
+
+Algorithm : SHA256
+Hash      : 34F6173AA5F475A42AB7F3B0D4318644F51B9565E006223DF203472A65CEF19B
+Path      : D:\jprojects\soma_smart_resource_mananger\test\auth_controller_test.dart
+

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,6 +6,7 @@ import '../application/auth_controller.dart';
 import '../application/providers.dart';
 import '../presentation/screens/add_resource/add_resource_screen.dart';
 import '../presentation/screens/auth/login_screen.dart';
+import '../presentation/screens/auth/reset_password_screen.dart';
 import '../presentation/screens/categories/categories_screen.dart';
 import '../presentation/screens/dashboard/dashboard_screen.dart';
 import '../presentation/screens/library/library_screen.dart';
@@ -20,6 +21,7 @@ class AppRoute {
   const AppRoute._();
 
   static const String login = '/login';
+  static const String resetPassword = '/reset-password';
   static const String dashboard = '/dashboard';
   static const String library = '/library';
   static const String addResource = '/add-resource';
@@ -35,7 +37,7 @@ class AppRoute {
 
 class _RouterRefresh extends ChangeNotifier {
   _RouterRefresh(Ref ref) {
-    ref.listen<AuthState>(authControllerProvider, (_, __) => notifyListeners());
+    ref.listen<AuthState>(authControllerProvider, (_, _) => notifyListeners());
   }
 }
 
@@ -50,6 +52,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       final auth = ref.read(authControllerProvider);
       final location = state.matchedLocation;
       final loggingIn = location == AppRoute.login;
+      final resettingPassword = location == AppRoute.resetPassword;
+
+      if (auth.status == AuthFlowStatus.passwordRecovery || auth.status == AuthFlowStatus.passwordResetting) {
+        return resettingPassword ? null : AppRoute.resetPassword;
+      }
 
       if (auth.status == AuthFlowStatus.restoring ||
           auth.status == AuthFlowStatus.signingIn ||
@@ -62,13 +69,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         return loggingIn ? null : AppRoute.login;
       }
 
-      if (loggingIn) return AppRoute.dashboard;
+      if (loggingIn || resettingPassword) return AppRoute.dashboard;
       return null;
     },
     routes: [
       GoRoute(
         path: AppRoute.login,
         pageBuilder: (context, state) => const NoTransitionPage(child: LoginScreen()),
+      ),
+      GoRoute(
+        path: AppRoute.resetPassword,
+        pageBuilder: (context, state) => const NoTransitionPage(child: ResetPasswordScreen()),
       ),
       ShellRoute(
         builder: (context, state, child) => AppShell(child: child),

@@ -1,0 +1,48 @@
+ M android/app/src/main/AndroidManifest.xml
+ M lib/app/app.dart
+ M lib/app/router.dart
+ M lib/app/theme.dart
+ M lib/application/auth_controller.dart
+ M lib/application/providers.dart
+ M lib/core/config/supabase_config.dart
+ M lib/data/services/noop_auth_service.dart
+ M lib/data/services/supabase_auth_service.dart
+ M lib/domain/repositories/auth_repository.dart
+ M lib/presentation/screens/add_resource/add_resource_screen.dart
+ M lib/presentation/screens/auth/login_screen.dart
+ M lib/presentation/screens/categories/categories_screen.dart
+ M lib/presentation/screens/dashboard/dashboard_screen.dart
+ M lib/presentation/screens/library/library_screen.dart
+ M lib/presentation/screens/offline_drafts/draft_detail_screen.dart
+ M lib/presentation/screens/offline_drafts/offline_drafts_screen.dart
+ M lib/presentation/screens/settings/settings_screen.dart
+ M lib/presentation/screens/sync_manager/sync_manager_screen.dart
+ M lib/presentation/screens/upload_queue/upload_queue_screen.dart
+ M lib/presentation/shell/app_shell.dart
+ M lib/presentation/widgets/empty_state.dart
+ M lib/presentation/widgets/section_header.dart
+ M lib/presentation/widgets/stat_card.dart
+ M pubspec.lock
+ M pubspec.yaml
+ M test/auth_controller_test.dart
+ M test/auth_service_contract_test.dart
+ M test/router_redirect_test.dart
+ M test/widget_test.dart
+ M windows/runner/main.cpp
+?? .backup/
+?? .vscode/
+?? ADMIN_LOGIN_ROOT_CAUSE_INVESTIGATION.md
+?? ADMIN_SESSION_DIAGNOSTIC_REMEDIATION_REPORT.md
+?? ADMIN_SESSION_HTTP_500_ROOT_CAUSE_REPORT.md
+?? AUTHENTICATION_FAILURE_SECOND_INVESTIGATION.md
+?? FLUTTER_DEPENDENTS_ASSERTION_INVESTIGATION.md
+?? PASSWORD_RECOVERY_IMPLEMENTATION_REPORT.md
+?? PHASE_2D_10_STAGING_VALIDATION_EXECUTION_PACKAGE.md
+?? PHASE_2D_11_LIVE_AUTHENTICATION_VALIDATION_REPORT.md
+?? PHASE_2D_11_LOGIN_FAILURE_DIAGNOSTIC.md
+?? PHASE_2D_7_STAGING_DEPLOYMENT_REPORT.md
+?? PHASE_2D_8_LOCAL_BACKEND_RECOVERY_REPORT.md
+?? PHASE_2D_9_INDEPENDENT_SECURITY_RUNTIME_REVIEW.md
+?? SUPABASE_PROJECT_IDENTITY_VERIFICATION.md
+?? lib/app/deep_link_listener.dart
+?? lib/presentation/screens/auth/reset_password_screen.dart

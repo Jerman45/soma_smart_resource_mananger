@@ -13,6 +13,21 @@ class NoopAuthService implements AuthRepository {
   }
 
   @override
+  Future<void> requestPasswordResetEmail({required String email}) async {
+    throw const AuthFailure('Authentication not configured.');
+  }
+
+  @override
+  Future<void> updatePassword({required String newPassword}) async {
+    throw const AuthFailure('Authentication not configured.');
+  }
+
+  @override
+  Future<void> handleAuthCallbackUri(Uri uri) async {
+    throw const AuthFailure('Authentication not configured.');
+  }
+
+  @override
   Future<AuthSession?> refreshSession() async => null;
 
   @override
@@ -30,7 +45,7 @@ class NoopAuthService implements AuthRepository {
   }
 
   @override
-  Stream<void> authStateChanges() => const Stream<void>.empty();
+  Stream<AuthEvent> authEvents() => const Stream<AuthEvent>.empty();
 
   @override
   String get statusLabel => 'Not connected';

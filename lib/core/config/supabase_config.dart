@@ -19,6 +19,13 @@ class SupabaseConfig {
     defaultValue: 'xjouxhpmojxpdjbqmstj',
   );
 
+  // Deep-link callback used for Supabase password recovery (and compatible auth callbacks).
+  // Must be registered in Supabase Auth Redirect URLs and platform deep-link config.
+  static const String authCallbackUrl = String.fromEnvironment(
+    'SUPABASE_AUTH_CALLBACK_URL',
+    defaultValue: 'com.example.somasmartresourcemanager://login-callback',
+  );
+
   static String get adminSessionFunctionUrl => '$url/functions/v1/admin-session';
   static String get adminLogoutFunctionUrl => '$url/functions/v1/admin-logout';
 }
