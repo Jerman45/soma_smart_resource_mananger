@@ -29,7 +29,7 @@ class AppDatabase {
     return databaseFactory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -39,6 +39,9 @@ class AppDatabase {
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
             await _migrateV1ToV2Impl(db);
+          }
+          if (oldVersion < 3) {
+            await _migrateV2ToV3Impl(db);
           }
         },
       ),
@@ -63,7 +66,14 @@ class AppDatabase {
         original_file_name TEXT,
         original_cover_name TEXT,
         file_size_bytes INTEGER,
-        last_error TEXT
+        last_error TEXT,
+        sync_state TEXT,
+        server_resource_id TEXT,
+        idempotency_key TEXT,
+        attempt_count INTEGER,
+        last_attempt_at TEXT,
+        remote_file_path TEXT,
+        last_safe_error_code TEXT
       )
     ''');
     await db.execute(
@@ -76,6 +86,21 @@ class AppDatabase {
 
   static Future<void> migrateV1ToV2(Database db) async {
     await _migrateV1ToV2Impl(db);
+  }
+
+  static Future<void> migrateV2ToV3(Database db) async {
+    await _migrateV2ToV3Impl(db);
+  }
+
+  static Future<void> _migrateV2ToV3Impl(Database db) async {
+    // Non-destructive migration: preserve all existing rows.
+    await _addColumnIfMissing(db, 'resource_drafts', 'sync_state', 'TEXT');
+    await _addColumnIfMissing(db, 'resource_drafts', 'server_resource_id', 'TEXT');
+    await _addColumnIfMissing(db, 'resource_drafts', 'idempotency_key', 'TEXT');
+    await _addColumnIfMissing(db, 'resource_drafts', 'attempt_count', 'INTEGER');
+    await _addColumnIfMissing(db, 'resource_drafts', 'last_attempt_at', 'TEXT');
+    await _addColumnIfMissing(db, 'resource_drafts', 'remote_file_path', 'TEXT');
+    await _addColumnIfMissing(db, 'resource_drafts', 'last_safe_error_code', 'TEXT');
   }
 
   static Future<void> _migrateV1ToV2Impl(Database db) async {

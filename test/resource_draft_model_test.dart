@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:soma_smart_resource_mananger/domain/models/resource_draft.dart';
 import 'package:soma_smart_resource_mananger/domain/models/resource.dart';
+import 'package:soma_smart_resource_mananger/domain/models/resource_draft.dart';
+import 'package:soma_smart_resource_mananger/domain/models/sync_state.dart';
 
 void main() {
   group('DraftStatus', () {

@@ -28,4 +28,5 @@ class SupabaseConfig {
 
   static String get adminSessionFunctionUrl => '$url/functions/v1/admin-session';
   static String get adminLogoutFunctionUrl => '$url/functions/v1/admin-logout';
+  static String get adminUploadFunctionUrl => '$url/functions/v1/admin-upload';
 }

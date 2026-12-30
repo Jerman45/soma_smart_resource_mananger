@@ -1,4 +1,5 @@
 import 'resource.dart';
+import 'sync_state.dart';
 
 enum DraftStatus {
   incomplete('Incomplete draft'),
@@ -46,6 +47,13 @@ class ResourceDraft {
     this.originalCoverName,
     this.fileSizeBytes,
     this.lastError,
+    this.syncState,
+    this.serverResourceId,
+    this.idempotencyKey,
+    this.attemptCount,
+    this.lastAttemptAt,
+    this.remoteFilePath,
+    this.lastSafeErrorCode,
   });
 
   final String id;
@@ -64,6 +72,28 @@ class ResourceDraft {
   final String? originalCoverName;
   final int? fileSizeBytes;
   final String? lastError;
+
+  /// Local sync state for this draft's journey to the backend.
+  /// Defaults to `notSynced` when absent (existing v1/v2 rows).
+  final SyncState? syncState;
+
+  /// Server-assigned resource id once create succeeds and is confirmed.
+  final String? serverResourceId;
+
+  /// Client-generated idempotency identity (defaults to the draft UUID).
+  final String? idempotencyKey;
+
+  /// Number of upload/create attempts made for this draft.
+  final int? attemptCount;
+
+  /// Timestamp of the last attempt (ISO-8601).
+  final String? lastAttemptAt;
+
+  /// Remote storage path returned by `admin-upload` (set after successful upload).
+  final String? remoteFilePath;
+
+  /// Last safe/machine-readable error code from a failed attempt.
+  final String? lastSafeErrorCode;
 
   String get displayFileName {
     final original = originalFileName?.trim();
@@ -111,6 +141,13 @@ class ResourceDraft {
     bool clearOriginalCoverName = false,
     bool clearFileSizeBytes = false,
     bool clearLastError = false,
+    bool clearSyncState = false,
+    bool clearServerResourceId = false,
+    bool clearIdempotencyKey = false,
+    bool clearAttemptCount = false,
+    bool clearLastAttemptAt = false,
+    bool clearRemoteFilePath = false,
+    bool clearLastSafeErrorCode = false,
   }) {
     return ResourceDraft(
       id: id ?? this.id,
@@ -135,6 +172,14 @@ class ResourceDraft {
       fileSizeBytes:
           clearFileSizeBytes ? null : (fileSizeBytes ?? this.fileSizeBytes),
       lastError: clearLastError ? null : (lastError ?? this.lastError),
+      syncState: clearSyncState ? null : (syncState ?? syncState),
+      serverResourceId: clearServerResourceId ? null : serverResourceId,
+      idempotencyKey: clearIdempotencyKey ? null : idempotencyKey,
+      attemptCount: clearAttemptCount ? null : attemptCount,
+      lastAttemptAt: clearLastAttemptAt ? null : lastAttemptAt,
+      remoteFilePath: clearRemoteFilePath ? null : remoteFilePath,
+      lastSafeErrorCode:
+          clearLastSafeErrorCode ? null : lastSafeErrorCode,
     );
   }
 
@@ -156,6 +201,13 @@ class ResourceDraft {
       'original_cover_name': originalCoverName,
       'file_size_bytes': fileSizeBytes,
       'last_error': lastError,
+      'sync_state': syncState?.name,
+      'server_resource_id': serverResourceId,
+      'idempotency_key': idempotencyKey,
+      'attempt_count': attemptCount,
+      'last_attempt_at': lastAttemptAt,
+      'remote_file_path': remoteFilePath,
+      'last_safe_error_code': lastSafeErrorCode,
     };
   }
 
@@ -183,6 +235,13 @@ class ResourceDraft {
       originalCoverName: map['original_cover_name'] as String?,
       fileSizeBytes: (map['file_size_bytes'] as num?)?.toInt(),
       lastError: map['last_error'] as String?,
+      syncState: SyncState.fromName(map['sync_state'] as String?),
+      serverResourceId: map['server_resource_id'] as String?,
+      idempotencyKey: map['idempotency_key'] as String?,
+      attemptCount: (map['attempt_count'] as num?)?.toInt(),
+      lastAttemptAt: map['last_attempt_at'] as String?,
+      remoteFilePath: map['remote_file_path'] as String?,
+      lastSafeErrorCode: map['last_safe_error_code'] as String?,
     );
   }
 }
