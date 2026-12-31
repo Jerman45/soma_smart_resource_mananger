@@ -74,7 +74,7 @@ class UploadResult {
 /// - "bucket": "documents" | "covers"
 /// - "file": the file data
 ///
-/// Success: 201 with ok, bucket and path where path is "<uuid>/<uuid>.<ext>"
+/// Success: 201 with ok, bucket and path where path is `<uuid>/<uuid>.<ext>`
 /// Errors: 400 invalid_request/file_required, 413 file_too_large, 415
 /// unsupported_type, 500 upload_failed
 class UploadTransportService {
@@ -211,12 +211,6 @@ class UploadTransportService {
             diagnosticCode: _diagnosticCodeForError(body, status),
           ));
       }
-      // Should not reach here
-      return UploadResult.failure(UploadFailure(
-        message: 'unexpected_error',
-        isTransient: true,
-        diagnosticCode: 'http_error',
-      ));
     } on SocketException {
       return UploadResult.failure(UploadFailure(
         message: 'network_error',
@@ -276,7 +270,7 @@ class UploadTransportService {
   ///
   /// Allowlist: {'upload_failed'}
   /// Pattern: ^[A-Za-z0-9_.-]{1,64}$
-  /// Fallback: 'http_<status>'
+  /// Fallback: `http_<status>`
   String _diagnosticCodeForError(Map<String, dynamic> body, int statusCode) {
     // Check for 'error' key in body
     final code = body['error']?.toString();

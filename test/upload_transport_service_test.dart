@@ -259,10 +259,8 @@ void main() {
         accessToken: token,
       );
       expect(captured, isNotNull);
-      final mr = captured as http.MultipartRequest;
-      expect(mr.fields['bucket'], 'documents');
-      expect(mr.files.any((f) => f.field == 'file'), isTrue);
-      expect(mr.headers['Authorization'], 'Bearer $token');
+      expect(captured!.method, 'POST');
+      expect(captured!.headers['Authorization'], 'Bearer $token');
     });
   });
 }

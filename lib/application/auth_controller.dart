@@ -24,18 +24,20 @@ class AuthState {
     this.email,
     this.adminProfileId,
     this.message,
+    this.diagnosticCode,
     this.canRetryVerification = false,
   });
 
   const AuthState.restoring() : this(status: AuthFlowStatus.restoring);
-  const AuthState.unauthenticated({String? message})
-      : this(status: AuthFlowStatus.unauthenticated, message: message);
+  const AuthState.unauthenticated({String? message, String? diagnosticCode})
+      : this(status: AuthFlowStatus.unauthenticated, message: message, diagnosticCode: diagnosticCode);
 
   final AuthFlowStatus status;
   final String? userId;
   final String? email;
   final String? adminProfileId;
   final String? message;
+  final String? diagnosticCode;
   final bool canRetryVerification;
 
   bool get isAuthenticatedAdmin => status == AuthFlowStatus.authenticated;
@@ -47,7 +49,9 @@ class AuthState {
     String? email,
     String? adminProfileId,
     String? message,
+    String? diagnosticCode,
     bool clearMessage = false,
+    bool clearDiagnosticCode = false,
     bool? canRetryVerification,
   }) {
     return AuthState(
@@ -56,6 +60,7 @@ class AuthState {
       email: email ?? this.email,
       adminProfileId: adminProfileId ?? this.adminProfileId,
       message: clearMessage ? null : (message ?? this.message),
+      diagnosticCode: clearDiagnosticCode ? null : (diagnosticCode ?? this.diagnosticCode),
       canRetryVerification: canRetryVerification ?? this.canRetryVerification,
     );
   }
@@ -155,12 +160,12 @@ class AuthController extends Notifier<AuthState> {
           return;
         }
         if (e2.isTransient || e2.code == 'network_error' || e2.code == 'server_unavailable' || e2.code == 'refresh_failed') {
-          _setVerificationUnavailable(session, e2.message);
+          _setVerificationUnavailable(session, e2.message, diagnosticCode: e2.diagnosticCode);
           return;
         }
       } catch (_) {
         if (op != _op) return;
-        _setVerificationUnavailable(session, 'Cannot verify administrator access right now. Check your connection and try again.');
+        _setVerificationUnavailable(session, 'Cannot verify administrator access right now. Check your connection and try again.', diagnosticCode: 'network_error');
         return;
       }
       await _repo.signOutLocal();
@@ -175,19 +180,20 @@ class AuthController extends Notifier<AuthState> {
     }
 
     if (e.isTransient || e.code == 'network_error' || e.code == 'server_unavailable' || e.code == 'refresh_failed') {
-      _setVerificationUnavailable(session, e.message);
+      _setVerificationUnavailable(session, e.message, diagnosticCode: e.diagnosticCode);
       return;
     }
 
-    state = AuthState.unauthenticated(message: e.message);
+    state = AuthState.unauthenticated(message: e.message, diagnosticCode: e.diagnosticCode);
   }
 
-  void _setVerificationUnavailable(AuthSession session, String message) {
+  void _setVerificationUnavailable(AuthSession session, String message, {String? diagnosticCode}) {
     state = AuthState(
       status: AuthFlowStatus.verificationUnavailable,
       userId: session.userId,
       email: session.email,
       message: message,
+      diagnosticCode: diagnosticCode,
       canRetryVerification: true,
     );
   }
@@ -210,7 +216,7 @@ class AuthController extends Notifier<AuthState> {
           : 'Sign-in could not be completed.');
     } on AuthFailure catch (e) {
       if (op != _op) return null;
-      state = AuthState.unauthenticated(message: e.message);
+      state = AuthState.unauthenticated(message: e.message, diagnosticCode: e.diagnosticCode);
       return e.message;
     } catch (_) {
       if (op != _op) return null;

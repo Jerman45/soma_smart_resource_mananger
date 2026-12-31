@@ -66,7 +66,7 @@ class SupabaseAuthService implements AuthRepository {
     }
     await Supabase.initialize(
       url: url,
-      anonKey: key,
+      publishableKey: key,
       authOptions: const FlutterAuthClientOptions(
         localStorage: SecureLocalStorage(),
         autoRefreshToken: true,
@@ -108,7 +108,7 @@ class SupabaseAuthService implements AuthRepository {
           isTransient: true,
         );
       }
-      throw AuthFailure('Sign-in failed: $e');
+      throw const AuthFailure('Sign-in failed.', code: 'sign_in_failed');
     }
   }
 

@@ -185,7 +185,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Text('Restoring session...', textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
                       ] else if (isDenied) ...[
                         if (message != null) ...[
-                          _MessageBanner(message: message, isError: true),
+                          _MessageBanner(message: message, isError: true, detail: auth.diagnosticCode),
                           const SizedBox(height: 16),
                         ],
                         FilledButton.icon(
@@ -195,7 +195,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ] else if (isVerificationUnavailable) ...[
                         if (message != null) ...[
-                          _MessageBanner(message: message, isError: true),
+                          _MessageBanner(message: message, isError: true, detail: auth.diagnosticCode),
                           const SizedBox(height: 16),
                         ],
                         FilledButton.icon(
@@ -235,7 +235,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 validator: (v) {
                                   final value = (v ?? '').trim();
                                   if (value.isEmpty) return 'Email is required.';
-                                  if (!value.contains('@')) return 'Enter a valid email address.';
+                                  if (!value.contains('@') || !value.contains('.')) return 'Enter a valid email address.';
                                   return null;
                                 },
                               ),
@@ -305,9 +305,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 }
 
 class _MessageBanner extends StatelessWidget {
-  const _MessageBanner({required this.message, required this.isError});
+  const _MessageBanner({required this.message, required this.isError, this.detail});
   final String message;
   final bool isError;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -317,12 +318,26 @@ class _MessageBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(isError ? Icons.error_outline : Icons.info_outline, color: fg, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Text(message, style: TextStyle(color: fg))),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(isError ? Icons.error_outline : Icons.info_outline, color: fg, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text(message, style: TextStyle(color: fg))),
+            ],
+          ),
+          if (detail != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              detail!,
+              style: TextStyle(color: fg, fontSize: 11, height: 1.3),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+            ),
+          ],
         ],
       ),
     );
