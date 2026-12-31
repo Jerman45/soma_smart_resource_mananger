@@ -211,7 +211,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ] else ...[
                         if (message != null) ...[
-                          _MessageBanner(message: message, isError: true),
+                          _MessageBanner(message: message, isError: true, detail: auth.diagnosticCode),
                           const SizedBox(height: 12),
                         ],
                         if (info != null) ...[
